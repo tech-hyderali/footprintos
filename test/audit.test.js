@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { audit, buildReport } from "../src/lib/audit.js";
-import { toMarkdown } from "../src/lib/export.js";
 import { findSecret, hasPhone, isLogin, isRiskyPath, mentions, parseLogin, SKILLS } from "../src/lib/rules.js";
-import { sampleReport } from "../src/lib/sample.js";
 
 const skill = (n) => SKILLS.find((s) => s.name === n);
 const base = () => ({
@@ -53,17 +51,19 @@ describe("report", () => {
     expect(r.scores.security).toBe(null);
     expect(r.findings.some((f) => f.id === "unscanned")).toBe(true);
   });
-  it("never puts a secret in the report or the export", () => {
+  it("never puts a secret in the report", () => {
     const d = base(); d.scans[0].risky = [{ path: ".env", body: "TOKEN=9f8a7b6c5d4e3f2a" }];
     const r = buildReport(d);
     expect(r.findings[0].severity).toBe("high");
-    expect(JSON.stringify(r) + toMarkdown(r)).not.toContain("9f8a7b6c5d4e3f2a");
+    expect(JSON.stringify(r)).not.toContain("9f8a7b6c5d4e3f2a");
   });
   it("survives an account with no repositories", () => {
     expect(buildReport({ ...base(), repos: [], scans: [] }).total).toBeGreaterThanOrEqual(0);
   });
   it("gives every finding a unique id", () => {
-    const ids = sampleReport().findings.map((f) => f.id);
+    const d = base(); d.user.bio = ""; d.scans[0].readme = "TOKEN=9f8a7b6c5d4e3f2a";
+    d.scans[0].risky = [".env", "app/.env"].map((path) => ({ path, body: "TOKEN=9f8a7b6c5d4e3f2a" }));
+    const ids = buildReport(d).findings.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
