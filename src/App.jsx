@@ -70,6 +70,11 @@ export default function App() {
         </form>
 
         {!res && error}
+        {!res && !busy && (
+          <video className="launch" controls playsInline preload="none" width="1920" height="1080" style={{ maxWidth: "100%", height: "auto" }} poster="/launch.webp" src="/launch.mp4" aria-label="FootprintOS launch video, 42 seconds">
+            <track kind="captions" src="/launch.vtt" srcLang="en" label="English" />
+          </video>
+        )}
         {trace.length > 0 && <ul className={busy === "audit" ? "trace busy" : "trace"} aria-live="polite">{trace.map((t) => <li key={t}>{t}</li>)}</ul>}
 
         {res && (
