@@ -8,128 +8,106 @@ It sits at the intersection of AI, cybersecurity and personal branding for stude
 
 ## What it does
 
-The user enters a name, role, target (for example, software engineering internships), a GitHub username, LinkedIn URL, portfolio URL and pasted LinkedIn text, then clicks **Audit my digital footprint**.
+Enter a GitHub username. Optionally add your portfolio address, LinkedIn address and pasted LinkedIn text for a fuller audit. You get:
 
-The app returns:
+- **A footprint:** a shoe print with five tread zones, each inked in proportion to one score, plus an overall score out of 100
+- **An action plan:** tasks for today, this week and this month. Ticks are remembered in your browser
+- **Numbered evidence:** each finding has a severity, a confidence level and the facts behind it
+- **A Markdown download** of the whole report
+- **Fix my footprint:** AI drafts of your GitHub bio, profile README, LinkedIn About, project descriptions and resume bullets. You edit and approve each one before you can copy it
 
-- **Digital Footprint Scorecard:** an overall score out of 100 plus five category scores
-- **Executive summary:** the single most important issue and any security concern
-- **Evidence-backed findings:** each with a severity, a confidence level and the exact evidence behind it
-- **Action plan:** tasks grouped into Today, This week and This month
-- **Fix my footprint:** AI-drafted content (GitHub bio, profile README, LinkedIn About, project descriptions, resume bullets) that is only usable after explicit human approval
-
-Findings are phrased as observations about public evidence, for example "Your public evidence currently provides limited support for some skills stated on your profile", not as judgments about the person.
+There is also a sample report, built by running an invented student through the real rules.
 
 ## How it works
 
 ```
-User input
-    │
-    ▼
-Orchestrator (audit)
-    │  collects GitHub profile, repositories, file trees, READMEs
-    ├──► Identity agent    LinkedIn claims vs GitHub evidence, bio, username reuse, activity
-    ├──► Portfolio agent   README depth, portfolio site reachability, project mentions
-    └──► Security agent    sensitive files, secret-like strings, public email and phone
-    │
-    ▼
-Critic     drops findings without evidence, downgrades low-confidence high severity
-    │
-    ▼
-Scoring + Planner     five scores, findings sorted by severity, actions grouped by urgency
-    │
-    ▼
-Report ──► "Fix my footprint" ──► Claude drafts ──► Human approval ──► Copy
+GitHub API ─┐
+Site check ─┼─► Identity, Portfolio and Security agents ─► Critic ─► Scoring ─► Report
+LinkedIn ───┘                                                                     │
+                                         Copy ◄── your approval ◄── Claude drafts ┘
 ```
 
-The pipeline is deterministic and rule-based. Claude is used only for the drafting step at the end.
+The audit is deterministic and rule-based. Claude is used only for drafting. The critic drops findings without evidence and stops a low-confidence finding from being high severity.
 
 ## Scoring
 
-Each category is scored 0-100. The overall score is the average of the five.
+Each category is scored 0-100. The overall score is the average of the categories that could be measured.
 
 | Category | How it is calculated |
 |---|---|
-| Professional Presence | README quality (40), GitHub bio present (25), portfolio site reachable (20), repos with descriptions (15) |
-| Technical Evidence | Original repo count, up to 40 (8 each); language diversity, up to 30 (10 each); repos active in the last 12 months, up to 30 (10 each) |
-| Consistency | 100, minus 20 per LinkedIn skill with no public evidence, minus 20 if no repo was active in 12 months |
-| Security Exposure | 100, minus penalties per security finding (high 30, medium 12, low 4) |
-| Discoverability | Bio (25), website link (25), repos with topics (20), username reused across platforms (15), followers up to 15 |
+| Professional presence | README quality (40), GitHub bio (25), portfolio site loads (20), repos with descriptions (15) |
+| Technical evidence | Original repos, up to 40 (8 each); languages, up to 30 (10 each); repos active in the last 12 months, up to 30 (10 each) |
+| Consistency | 100, minus 20 per LinkedIn skill with no public evidence, minus 20 if no repo was active in 12 months. Not measured without LinkedIn text |
+| Security | 100, minus penalties per security finding (high 30, medium 12, low 4). Not measured if no repository could be fully scanned |
+| Discoverability | Bio (25), website link (25), repos with topics (20), same handle in your other links (15), followers up to 15 |
 
-A skill counts as "supported" when its name appears in a repo's language, topics, name or description.
+A skill counts as supported when its name, or a common alternative such as `k8s`, appears as a whole word in a repo's language, topics, name or description.
 
 ## Security checks
 
-Only public information is read, and nothing is modified on any account. The Security agent checks:
+Only public information is read, and nothing on any account is changed. The Security agent checks the six most recently pushed original repositories for:
 
-- Committed files such as `.env`, `.env.*`, `id_rsa`, `*.pem`, `credentials.json` and `*.p12`
-- Secret-like patterns in those files and in READMEs: AWS access keys, GitHub tokens, `sk-` style API keys, and `api_key` / `secret` / `password` / `token` assignments
-- A personal email exposed on the GitHub profile
-- A phone-like number in the pasted LinkedIn text or GitHub bio
+- Committed files such as `.env`, `id_rsa`, `*.pem`, `credentials.json` and `*.p12`. Templates such as `.env.example` are ignored
+- Secret-like patterns in those files and in READMEs: AWS keys, GitHub tokens, private keys, `sk-` style keys, and credential assignments. Obvious placeholders are ignored
 
-Matched values are never displayed. The report shows only the file path and the pattern type. Audit only your own profiles or ones you are authorized to review.
+It also checks for a public email on the GitHub profile (GitHub returns this only when a token is used) and for a phone-like number in the LinkedIn text or bio.
+
+Matched secrets are never displayed. Audit only your own profiles, or ones you are authorized to review.
 
 ## Tech stack
 
 | Layer | Tech |
 |---|---|
-| Frontend | React 18, Vite |
-| Styling | Inline CSS, no UI libraries, dark theme |
-| Data | GitHub REST API and raw.githubusercontent.com (public, no auth) |
-| AI | Anthropic Claude API, drafting only |
+| Frontend | React 19, Vite 8, plain CSS, Archivo (self-hosted) |
+| Server | Two small functions in `api/`, in the format Vercel runs |
+| Data | GitHub REST API and raw.githubusercontent.com |
+| AI | Claude, through the official Anthropic SDK |
+| Tests | Vitest |
 
 ## Getting started
 
-Requires Node.js 18+.
+Requires Node.js 22.12 or newer.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/footprintos.git
+git clone https://github.com/tech-hyderali/footprintos.git
 cd footprintos
 npm install
 npm run dev
 ```
 
-Open the URL Vite prints (usually http://localhost:5173).
+`npm run dev` also runs the functions in `api/`. Run the tests with `npm test`.
 
 ### Enable "Fix my footprint" (optional)
 
-The audit works without any key. To enable AI drafts, copy `.env.example` to `.env` and set:
+The audit works without any key. For drafts, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. The key stays on the server.
 
-```
-VITE_ANTHROPIC_KEY=your_key_here
-```
+When you deploy, set the same variable in your host's settings. **The drafting endpoint has no login.** It rejects requests from other websites and limits input size, but a script can still call it and spend your credit. Add a rate limit at your host and a spend limit in the Claude Console before you share a deployment that has a key.
 
-The key is exposed to the browser, so use it for local development only. For a deployed version, move the Claude call behind a server-side proxy.
+If you used the older `VITE_ANTHROPIC_KEY`, remove it. If you ever deployed with it set, revoke that key, because it was included in the public JavaScript.
 
 ## Project structure
 
 ```
-footprintos/
-├── index.html
-├── package.json
-├── vite.config.js
-├── .env.example
-└── src/
-    ├── main.jsx      # React entry point
-    └── App.jsx       # agents, scoring, orchestrator, UI (single file)
+api/        HTTP endpoints: site.js (portfolio check), draft.js (Claude drafts)
+server/     The logic behind those endpoints
+src/lib/    rules, agents, scoring, audit and Markdown export
+src/components/   form, shoe print, report, drafts
+test/       Vitest tests
 ```
 
 ## Limitations
 
-- **Not a fully autonomous agent.** The steps run in a fixed order. There is no LLM-driven planning or tool selection yet.
-- **Portfolio sites** often block cross-origin reads from the browser, so the Portfolio agent may report the site as unreadable (reported with low confidence). A small server-side proxy would fix this.
-- **LinkedIn** is not scraped. The user pastes their headline, About and skills, because scraping is unreliable and against LinkedIn's terms.
-- **GitHub rate limit:** unauthenticated requests are capped at 60 per hour. An audit uses up to 8 API calls (profile, repo list, and one file tree for each of the first 6 original repos).
-- **Skill matching is keyword-based** and can miss skills that are demonstrated but named differently.
-- Only the six most recently pushed original repositories are scanned in depth.
+- **LinkedIn is not scraped.** You paste the text, because scraping is unreliable and against LinkedIn's terms.
+- **GitHub limits requests without a token to 60 an hour.** An audit uses up to 8. A token in the form raises the limit. It is sent only to GitHub and never stored.
+- **The portfolio check reads HTML only,** so text added by JavaScript is not seen.
+- **Skill matching is keyword-based** and can miss skills that are shown but named differently.
+- **Only current files are scanned,** not git history, so a secret that was committed and later deleted is not found.
 
 ## Roadmap
 
-- Replace the fixed pipeline with a Claude tool-use loop, where the model plans the investigation and chooses tools, keeping scoring and secret detection as deterministic tools
-- LLM-based critic that checks whether the evidence supports each claim
-- Optional GitHub token field to lift the rate limit
-- Server-side proxy for portfolio fetching and for the Claude API
-- Apply approved changes through the GitHub API, with per-change confirmation
+- Scan git history for secrets
+- Compare a new audit with the previous one
+- Apply approved changes through the GitHub API, with confirmation for each change
 
 ## License
 
