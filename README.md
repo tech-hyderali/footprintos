@@ -13,7 +13,9 @@ Enter your details, a GitHub username and, optionally, your portfolio and Linked
 - **Scorecard:** an overall score out of 100 plus five category scores
 - **Summary:** the most important issue and any security concern
 - **Evidence:** findings with a severity, a confidence level and the facts behind them
-- **Action plan:** tasks for today, this week and this month
+- **How is this scored?** Under each bar, where every point was earned or lost
+- **Progress:** each audit is saved in your browser, so the next one shows what changed, what is no longer found and what is new
+- **Action plan:** tasks for today, this week and this month, with checkboxes that are remembered
 - **Fix my footprint:** AI drafts of profile text, each of which you approve before copying
 
 ## How it works
@@ -56,7 +58,7 @@ Matched secrets are never displayed. Audit only your own profiles, or ones you a
 
 | Layer | Tech |
 |---|---|
-| Frontend | React 19, Vite 8, inline CSS, dark theme |
+| Frontend | React 19, Vite 8, plain CSS, Geist Mono (self-hosted), dithered canvas header |
 | Server | Two small functions in `api/`, in the format Vercel runs |
 | Data | GitHub REST API and raw.githubusercontent.com |
 | AI | Claude, through the official Anthropic SDK |
@@ -88,8 +90,9 @@ If you used the older `VITE_ANTHROPIC_KEY`, remove it. If you ever deployed with
 ```
 api/        HTTP endpoints: site.js (portfolio check), draft.js (Claude drafts)
 server/     The logic behind those endpoints
-src/lib/    rules, agents, scoring and audit
-src/App.jsx the interface
+src/lib/    rules, agents, scoring, audit, history and dithering
+src/components/   report, pixel parts and header art
+src/App.jsx the form and drafts
 test/       Vitest tests
 ```
 
@@ -99,12 +102,13 @@ test/       Vitest tests
 - **GitHub limits requests without a token to 60 an hour.** An audit uses up to 8.
 - **The portfolio check reads HTML only,** so text added by JavaScript is not seen.
 - **Skill matching is keyword-based** and can miss skills that are shown but named differently.
+- **Progress stays in one browser.** Clearing site data removes it, and it does not sync.
 - **Only current files are scanned,** not git history, so a secret that was committed and later deleted is not found.
 
 ## Roadmap
 
 - Scan git history for secrets
-- Compare a new audit with the previous one
+- Match a profile against a job description
 - Apply approved changes through the GitHub API, with confirmation for each change
 
 ## License

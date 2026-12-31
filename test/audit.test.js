@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { audit, buildReport } from "../src/lib/audit.js";
+import { compare, loadDone, loadHistory, recordAudit, saveDone } from "../src/lib/history.js";
 import { findSecret, hasPhone, isLogin, isRiskyPath, mentions, parseLogin, SKILLS } from "../src/lib/rules.js";
 
 const skill = (n) => SKILLS.find((s) => s.name === n);
@@ -65,6 +66,59 @@ describe("report", () => {
     d.scans[0].risky = [".env", "app/.env"].map((path) => ({ path, body: "TOKEN=9f8a7b6c5d4e3f2a" }));
     const ids = buildReport(d).findings.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("score breakdown", () => {
+  it("adds up to the score shown", () => {
+    const d = base();
+    d.form.linkedinText = "Rust, Java";
+    d.scans[0].risky = [{ path: ".env", body: "TOKEN=9f8a7b6c5d4e3f2a" }];
+    const r = buildReport(d);
+    for (const [k, parts] of Object.entries(r.breakdown)) {
+      const start = ["consistency", "security"].includes(k) ? 100 : 0;
+      expect(Math.round(parts.reduce((a, p) => a + p.points, start)), k).toBe(r.scores[k]);
+    }
+    expect(r.scores.consistency).toBe(60);
+    expect(r.scores.security).toBe(70);
+  });
+});
+
+describe("progress", () => {
+  const leaky = () => { const d = base(); d.scans[0].risky = [{ path: ".env", body: "TOKEN=9f8a7b6c5d4e3f2a" }]; return d; };
+  beforeEach(() => {
+    const m = new Map();
+    vi.stubGlobal("localStorage", { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports cleared and new issues", () => {
+    const later = base(); later.user.bio = "";
+    const c = compare(buildReport(later, 2), buildReport(leaky(), 1));
+    expect(c.cleared.map((f) => f.id)).toEqual(["secret:one/.env"]);
+    expect(c.added.map((f) => f.id)).toContain("no-bio");
+    expect(c.scores.security).toBe(30);
+  });
+  it("does not claim progress on something it could not check", () => {
+    const later = base(); later.scans = [{ repo: "two", listed: true, readme: "r".repeat(400), risky: [] }];
+    const c = compare(buildReport(later), buildReport(leaky()));
+    expect(c.cleared).toEqual([]);
+    expect(c.unknown.map((f) => f.id)).toEqual(["secret:one/.env"]);
+  });
+  it("does not compare totals built from different categories", () => {
+    const withText = base(); withText.form.linkedinText = "JavaScript";
+    expect(compare(buildReport(withText), buildReport(base())).total).toBe(null);
+  });
+  it("saves audits without evidence, and forgets ticks for cleared issues", () => {
+    recordAudit(buildReport(leaky(), 1));
+    saveDone("ada", { "secret:one/.env": 5, "quiet": 5 });
+    expect(recordAudit(buildReport(base(), 2)).length).toBe(2);
+    expect(loadDone("ADA")).toEqual({ quiet: 5 });
+    expect(JSON.stringify(loadHistory("ada"))).not.toMatch(/evidence|9f8a/);
+  });
+  it("still works when storage is blocked", () => {
+    vi.stubGlobal("localStorage", { getItem() { throw new Error(); }, setItem() { throw new Error(); } });
+    expect(recordAudit(buildReport(base())).length).toBe(1);
   });
 });
 
