@@ -20,9 +20,9 @@ small, .small { font-size: 13px; color: var(--soft); }
 small { display: block; }
 ::selection { background: var(--blue); color: #fff; }
 
-.sky { position: relative; height: clamp(190px, 27vw, 330px); overflow: hidden; background: #fff; }
-.sky canvas { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
-.sky canvas + canvas { width: 100%; height: 100%; image-rendering: auto; }
+.sky { background: #fff; }
+.sky canvas { image-rendering: pixelated; }
+.sky canvas + canvas { image-rendering: auto; }
 
 header { padding-block: 8px 28px; }
 form { display: grid; gap: 14px; justify-items: start; }
