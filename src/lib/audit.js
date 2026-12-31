@@ -16,7 +16,7 @@ function githubClient(token) {
     if (r.status === 429 || r.headers.get("x-ratelimit-remaining") === "0") {
       const reset = Number(r.headers.get("x-ratelimit-reset")) * 1000;
       const at = reset ? ` It resets at ${new Date(reset).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : "";
-      throw new Error(`GitHub's hourly request limit is used up.${at} Adding a token raises the limit.`);
+      throw new Error(`GitHub's hourly request limit is used up.${at}`);
     }
     throw new Error(`GitHub returned an error (${r.status}). Try again in a moment.`);
   };
@@ -66,6 +66,7 @@ export function buildReport({ form, user, repos, scans, site }, now = Date.now()
     counts: { repos: own.length, scanned: scans.length, recent },
     repos: own.slice(0, SCAN_LIMIT).map(({ name, language, description }) => ({ name, language, description })),
     findings,
+    top: findings.find((x) => x.severity !== "info"),
     ...score({ user, own, scans, recent, findings, siteOk: site?.ok, identity }),
   };
 }
