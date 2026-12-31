@@ -65,9 +65,16 @@ export function buildReport({ form, user, repos, scans, site }, now = Date.now()
     at: now,
     counts: { repos: own.length, scanned: scans.length, recent },
     repos: own.slice(0, SCAN_LIMIT).map(({ name, language, description }) => ({ name, language, description })),
+    // What this audit was able to look at, so a later one is compared fairly.
+    checked: {
+      linkedin: identity.compared,
+      links: !!(form.linkedinUrl || form.portfolio),
+      site: !!site && !site.error,
+      repos: scans.filter((s) => s.listed).map((s) => s.repo),
+    },
     findings,
     top: findings.find((x) => x.severity !== "info"),
-    ...score({ user, own, scans, recent, findings, siteOk: site?.ok, identity }),
+    ...score({ user, own, scans, recent, findings, site, identity }),
   };
 }
 
